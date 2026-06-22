@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Mesh Wi-Fi Controller{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js"></script>
+</head>
+<body>
+  <nav class="nav">
+    <a href="/" class="brand">Mesh Wi-Fi</a>
+    <a href="/">Dashboard</a>
+    <a href="/devices">Устройства</a>
+    <a href="/discover">Поиск</a>
+    <a href="/groups">Группы</a>
+    <a href="/settings">Настройки</a>
+    <a href="/profiles">Профили</a>
+    <a href="/apply">Применить</a>
+    <a href="/events">События</a>
+    <form action="/sync" method="post" class="sync-form">
+      <button type="submit" class="btn btn-small">Sync now</button>
+    </form>
+    <form action="/logout" method="post" class="sync-form">
+      <button type="submit" class="btn btn-small btn-secondary">Выход</button>
+    </form>
+  </nav>
+  <main class="container">
+    {% if success %}
+    <div class="alert alert-success">{{ success }}</div>
+    {% endif %}
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+    {% if test_result is defined %}
+    <div class="alert {% if test_ok %}alert-success{% else %}alert-error{% endif %}">{{ test_result }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

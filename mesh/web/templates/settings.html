@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Настройки — Mesh Wi-Fi{% endblock %}
+{% block content %}
+<h1>Настройки</h1>
+
+<section class="card">
+  <h2>Авторизация</h2>
+  <p>Логин и пароль задаются в <code>.env</code>:</p>
+  <p class="hint"><code>MESH_PANEL_USERNAME</code> и <code>MESH_PANEL_PASSWORD</code></p>
+  <p>Текущий статус: {% if auth_enabled %}<span class="badge badge-ok">включена</span>{% else %}<span class="badge badge-warn">выключена</span>{% endif %}</p>
+</section>
+
+<section class="card">
+  <h2>Экспорт конфигурации</h2>
+  <p>
+    <a href="/settings/export" class="btn btn-small">Скачать JSON (без паролей)</a>
+    <a href="/settings/export?include_secrets=true" class="btn btn-small">Скачать JSON (с паролями)</a>
+  </p>
+</section>
+
+<section class="card">
+  <h2>Импорт конфигурации</h2>
+  <form method="post" action="/settings/import" enctype="multipart/form-data" class="form-grid">
+    <label>JSON файл <input type="file" name="config_file" accept=".json" required></label>
+    <button type="submit" class="btn">Импортировать</button>
+  </form>
+  <p class="hint">Импортируются только новые устройства и профили (по IP / имени).</p>
+</section>
+{% endblock %}

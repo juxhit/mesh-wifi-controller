@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Поиск в сети — Mesh Wi-Fi{% endblock %}
+{% block content %}
+<h1>Поиск устройств в сети</h1>
+
+<section class="card">
+  <form method="post" action="/discover" class="form-grid">
+    <fieldset class="scan-fieldset">
+      <legend>Диапазон IP</legend>
+      <input type="hidden" name="scan_mode" value="range">
+      <div class="scan-options">
+        <label>От <input type="text" name="ip_start" value="{{ ip_start or '' }}" placeholder="192.168.1.1" required></label>
+        <label>До <input type="text" name="ip_end" value="{{ ip_end or '' }}" placeholder="192.168.1.254 или 50" required></label>
+      </div>
+      <p class="hint">В поле «До» можно указать только последний октет, например <code>50</code> → 192.168.1.50. Максимум 512 адресов.</p>
+    </fieldset>
+
+    <button type="submit" class="btn">Сканировать</button>
+  </form>
+
+  {% if error %}
+  <p class="error">{{ error }}</p>
+  {% endif %}
+</section>
+
+{% if job_id %}
+<section class="card">
+  <h2>Сканирование в процессе</h2>
+  <div class="progress-bar"><div id="scan-progress" class="progress-fill" style="width:0%"></div></div>
+  <p id="scan-status" class="hint">Запуск...</p>
+</section>
+<h2>Найдено: <span id="found-count">0</span></h2>
+<table>
+  <thead>
+    <tr>
+      <th>IP</th><th>Hostname</th><th>Тип</th><th>Модель</th><th>Производитель</th><th>Прошивка</th><th>Порты</th><th>Добавить</th>
+    </tr>
+  </thead>
+  <tbody id="discover-live-body"></tbody>
+</table>
+<script>
+(function() {
+  const jobId = "{{ job_id }}";
+  const vendorLabels = {{ vendor_labels | tojson }};
+  const firmwareLabels = {{ firmware_labels | tojson }};
+  const vendors = {{ vendors | tojson }};
+  const firmwares = {{ firmwares | tojson }};
+  const es = new EventSource("/api/jobs/" + jobId + "/events");
+  let found = 0;
+
+  function esc(s) {
+    if (s === null || s === undefined) return "";
+    return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+
+  function buildAddForm(d) {
+    if (d.already_registered) {
+      return '<span class="hint">уже добавлено</span>';
+    }
+    const defaultName = d.hostname || ("router-" + d.ip.split(".").pop());
+    const vendorOpts = vendors.map(function(v) {
+      const selected = d.vendor === v.value ? " selected" : "";
+      return '<option value="' + esc(v.value) + '"' + selected + '>' + esc(v.label) + "</option>";
+    }).join("");
+    const firmwareOpts = firmwares.map(function(f) {
+      const selected = d.firmware === f.value ? " selected" : "";
+      return '<option value="' + esc(f.value) + '"' + selected + '>' + esc(f.label) + "</option>";
+    }).join("");
+    return '<details><summary class="btn btn-small">Добавить</summary>' +
+      '<form method="post" action="/devices" class="form-grid inline-form">' +
+      '<input type="hidden" name="ip" value="' + esc(d.ip) + '">' +
+      '<label>Имя <input type="text" name="name" value="' + esc(defaultName) + '" required></label>' +
+      '<label>Производитель<select name="vendor" required>' + vendorOpts + '</select></label>' +
+      '<label>Прошивка<select name="firmware"><option value="">— авто / stock —</option>' + firmwareOpts + '</select></label>' +
+      '<label>Model hint <input type="text" name="model_hint" value="' + esc(d.model_hint || "") + '"></label>' +
+      '<label>Логин <input type="text" name="username" value="admin" required></label>' +
+      '<label>Пароль <input type="password" name="password" required></label>' +
+      '<button type="submit" class="btn btn-small">Сохранить</button>' +
+      '</form></details>';
+  }
+
+  es.onmessage = function(ev) {
+    const data = JSON.parse(ev.data);
+    if (data.type === "progress" || data.progress !== undefined) {
+      document.getElementById("scan-progress").style.width = (data.progress || 0) + "%";
+      document.getElementById("scan-status").textContent =
+        "Проверено " + (data.scanned||0) + " / " + (data.total||"?") + ", найдено " + (data.found||0);
+    }
+    if (data.type === "device" && data.device) {
+      found++;
+      document.getElementById("found-count").textContent = found;
+      const d = data.device;
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(d.ip) + "</td><td>" + esc(d.hostname || "—") + "</td><td>" +
+        esc(d.device_type && d.device_type !== "unknown" ? d.device_type : "—") + "</td><td>" +
+        esc(d.model || d.product_name || "—") + "</td><td>" +
+        (d.vendor ? esc(vendorLabels[d.vendor] || d.vendor) : "—") + "</td><td>" +
+        (d.firmware ? esc(firmwareLabels[d.firmware] || d.firmware) : "—") + "</td><td>" +
+        esc((d.open_ports || []).join(", ")) + "</td><td>" + buildAddForm(d) + "</td>";
+      document.getElementById("discover-live-body").appendChild(tr);
+    }
+    if (data.type === "done" || data.type === "error") {
+      document.getElementById("scan-status").textContent = data.type === "done"
+        ? "Готово. Найдено " + (data.found||found)
+        : ("Ошибка: " + (data.message||""));
+      es.close();
+    }
+  };
+})();
+</script>
+{% endif %}
+
+{% if results is not none %}
+<h2>Найдено: {{ results | length }}</h2>
+<table>
+  <thead>
+    <tr>
+      <th>IP</th>
+      <th>Hostname</th>
+      <th>Тип</th>
+      <th>Модель</th>
+      <th>Производитель</th>
+      <th>Прошивка</th>
+      <th>Уверенность</th>
+      <th>Порты</th>
+      <th>Добавить</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for d in results %}
+    <tr>
+      <td>{{ d.ip }}</td>
+      <td>{{ d.hostname or '—' }}</td>
+      <td>{{ d.device_type if d.device_type != 'unknown' else '—' }}</td>
+      <td>{{ d.model or d.product_name or '—' }}</td>
+      <td>{% if d.vendor %}{{ vendor_labels.get(d.vendor.value, d.vendor.value) }}{% else %}—{% endif %}</td>
+      <td>{% if d.firmware %}{{ firmware_labels.get(d.firmware.value, d.firmware.value) }}{% else %}—{% endif %}</td>
+      <td><span class="badge {% if d.vendor_confidence == 'high' %}badge-ok{% elif d.vendor_confidence == 'medium' %}badge-warn{% endif %}">{{ d.vendor_confidence }}</span></td>
+      <td>{{ d.open_ports | join(', ') }}</td>
+      <td>
+        {% if d.already_registered %}
+        <span class="hint">уже добавлено</span>
+        {% else %}
+        <details>
+          <summary class="btn btn-small">Добавить</summary>
+          <form method="post" action="/devices" class="form-grid inline-form">
+            <input type="hidden" name="ip" value="{{ d.ip }}">
+            <label>Имя <input type="text" name="name" value="{{ d.hostname or ('router-' + d.ip.split('.')[-1]) }}" required></label>
+            <label>Производитель
+              <select name="vendor" required>
+                {% for v in vendors %}
+                <option value="{{ v.value }}" {% if d.vendor and d.vendor.value == v.value %}selected{% endif %}>{{ v.label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Прошивка
+              <select name="firmware">
+                <option value="">— авто / stock —</option>
+                {% for f in firmwares %}
+                <option value="{{ f.value }}" {% if d.firmware and d.firmware.value == f.value %}selected{% endif %}>{{ f.label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Model hint <input type="text" name="model_hint" value="{{ d.model_hint or '' }}"></label>
+            <label>Логин <input type="text" name="username" value="admin" required></label>
+            <label>Пароль <input type="password" name="password" required></label>
+            <button type="submit" class="btn btn-small">Сохранить</button>
+          </form>
+        </details>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="9" class="empty">Устройства не найдены. Проверьте диапазон IP и firewall.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

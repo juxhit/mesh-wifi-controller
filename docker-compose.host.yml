@@ -1,0 +1,11 @@
+# Linux: use host network so discovery can reach LAN subnets directly.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.host.yml up -d --build
+#
+# Note: ports mapping is ignored in host network mode.
+
+services:
+  mesh:
+    network_mode: host
+    environment:
+      MESH_BIND_HOST: "127.0.0.1"
+      MESH_BIND_PORT: "8000"

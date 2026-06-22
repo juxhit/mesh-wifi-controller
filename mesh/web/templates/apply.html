@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Применить — Mesh Wi-Fi{% endblock %}
+{% block content %}
+<h1>Применить профиль</h1>
+
+<section class="card">
+  <form method="post" action="/apply" class="form-grid" id="apply-form">
+    <label>Профиль
+      <select name="profile_id" required>
+        {% for p in profiles %}
+        <option value="{{ p.id }}" {% if selected_profile == p.id %}selected{% endif %}>{{ p.name }} ({{ p.ssid }}){% if p.guest_enabled %} + guest{% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Группа (опционально)
+      <select name="group_id">
+        <option value="">— все / выбранные —</option>
+        {% for g in groups %}
+        <option value="{{ g.id }}" {% if selected_group == g.id %}selected{% endif %}>{{ g.name }} ({{ g.device_count }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label><input type="checkbox" name="apply_all" checked> Применить ко всем устройствам</label>
+    <fieldset>
+      <legend>Или выберите устройства</legend>
+      {% for d in devices %}
+      <label><input type="checkbox" name="device_ids" value="{{ d.id }}"> {{ d.name }} ({{ d.ip }}){% if d.group_name %} [{{ d.group_name }}]{% endif %}</label>
+      {% endfor %}
+    </fieldset>
+    <label><input type="checkbox" name="skip_offline" value="on" {% if skip_offline is not defined or skip_offline %}checked{% endif %}> Пропускать offline</label>
+    <div class="actions-row">
+      <button type="submit" formaction="/apply/preview" class="btn btn-secondary">Preview (dry-run)</button>
+      <button type="submit" class="btn">Применить</button>
+    </div>
+  </form>
+</section>
+
+{% if preflight %}
+<section class="card">
+  <h2>Preflight</h2>
+  <p>Готово к apply: <strong>{{ preflight.ready_count }}</strong> / {{ preflight.total_count }}</p>
+  {% if preflight.warnings %}
+  <ul>{% for w in preflight.warnings %}<li class="hint">{{ w }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if preflight.blocked %}
+  <ul>{% for b in preflight.blocked %}<li class="error">{{ b }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if preview %}
+<h2>Preview</h2>
+<table>
+  <thead>
+    <tr><th>Устройство</th><th>Текущий SSID</th><th>Целевой SSID</th><th>Band</th><th>Guest</th><th>Можно</th></tr>
+  </thead>
+  <tbody>
+    {% for p in preview %}
+    <tr>
+      <td>{{ p.device_name }}{% if not p.online %} <span class="badge badge-err">offline</span>{% endif %}</td>
+      <td>{{ p.current_ssid or '—' }}</td>
+      <td>{{ p.target_ssid }}</td>
+      <td>{{ p.bands }}</td>
+      <td>{{ p.guest_change or '—' }}</td>
+      <td><span class="badge {% if p.can_apply %}badge-ok{% else %}badge-err{% endif %}">{% if p.can_apply %}yes{% else %}{{ p.reason }}{% endif %}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if results %}
+<h2>Результат</h2>
+<table>
+  <thead>
+    <tr><th>Устройство</th><th>Статус</th><th>Сообщение</th></tr>
+  </thead>
+  <tbody id="apply-results">
+    {% for r in results %}
+    <tr>
+      <td>{{ r.device_name }}</td>
+      <td><span class="badge {% if r.success %}badge-ok{% else %}badge-err{% endif %}">{% if r.success %}ok{% else %}fail{% endif %}</span></td>
+      <td>{{ r.message }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% elif job_id and job and job.status != 'completed' and job.status != 'failed' %}
+<section class="card" id="apply-progress">
+  <h2>Применение профиля…</h2>
+  <div class="progress-bar"><div class="progress-fill" id="apply-progress-fill" style="width:0%"></div></div>
+  <table>
+    <thead><tr><th>Устройство</th><th>Статус</th><th>Сообщение</th></tr></thead>
+    <tbody id="apply-results"></tbody>
+  </table>
+</section>
+<script>
+(function() {
+  const es = new EventSource('/api/jobs/{{ job_id }}/events');
+  const tbody = document.getElementById('apply-results');
+  const fill = document.getElementById('apply-progress-fill');
+  let done = 0;
+  es.onmessage = function(ev) {
+    const data = JSON.parse(ev.data);
+    if (data.type === 'device' && data.result) {
+      done += 1;
+      if (fill) fill.style.width = Math.min(done * 20, 100) + '%';
+      const r = data.result;
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + r.device_name + '</td><td><span class="badge ' + (r.success ? 'badge-ok' : 'badge-err') + '">' + (r.success ? 'ok' : 'fail') + '</span></td><td>' + r.message + '</td>';
+      tbody.appendChild(tr);
+    }
+    if (data.type === 'done' || data.type === 'error') {
+      es.close();
+      if (fill) fill.style.width = '100%';
+    }
+  };
+})();
+</script>
+{% endif %}
+{% endblock %}

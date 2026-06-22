@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Конфиг — {{ view.device_name }}{% endblock %}
+{% block content %}
+<h1>Конфигурация: {{ view.device_name }}</h1>
+<p class="hint">
+  {{ view.vendor.value }} ·
+  {% if view.config.online %}<span class="badge badge-ok">online</span>{% else %}<span class="badge badge-err">offline</span>{% endif %}
+  · <a href="/devices/{{ view.device_id }}/config?refresh=1{% if view.profile_id %}&profile_id={{ view.profile_id }}{% endif %}">Обновить</a>
+</p>
+
+{% if view.config.identity or view.config.model or view.config.firmware or view.config.uptime %}
+<section class="card">
+  <h2>Устройство</h2>
+  <dl class="kv-list">
+    {% if view.config.identity %}<dt>Identity</dt><dd>{{ view.config.identity }}</dd>{% endif %}
+    {% if view.config.model %}<dt>Модель</dt><dd>{{ view.config.model }}</dd>{% endif %}
+    {% if view.config.firmware %}<dt>Прошивка</dt><dd>{{ view.config.firmware }}</dd>{% endif %}
+    {% if view.config.uptime %}<dt>Uptime</dt><dd>{{ view.config.uptime }}</dd>{% endif %}
+    <dt>Клиентов</dt><dd>{{ view.config.clients_count }}</dd>
+  </dl>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Wi-Fi (на устройстве)</h2>
+  {% if view.config.bands %}
+  <table>
+    <thead>
+      <tr><th>Интерфейс</th><th>Диапазон</th><th>SSID</th><th>Безопасность</th><th>Канал</th><th>Статус</th></tr>
+    </thead>
+    <tbody>
+      {% for b in view.config.bands %}
+      <tr>
+        <td>{{ b.name }}</td>
+        <td>{{ b.band }}</td>
+        <td>{{ b.ssid or '—' }}</td>
+        <td>{{ b.security or '—' }}</td>
+        <td>{{ b.channel or '—' }}</td>
+        <td>{% if b.enabled %}<span class="badge badge-ok">on</span>{% else %}<span class="badge badge-err">off</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Нет данных о радиоинтерфейсах (устройство offline или адаптер не вернул детали).</p>
+  {% endif %}
+
+  {% if view.config.guest %}
+  <h3>Гостевая сеть</h3>
+  <p>
+    {% if view.config.guest.enabled %}
+    SSID: <strong>{{ view.config.guest.ssid or '—' }}</strong>
+    · {{ view.config.guest.security or '—' }}
+    {% else %}
+  <span class="hint">Гостевая сеть выключена</span>
+    {% endif %}
+  </p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Сравнение с профилем</h2>
+  <form method="get" action="/devices/{{ view.device_id }}/config" class="inline-form">
+    <label>Профиль
+      <select name="profile_id" onchange="this.form.submit()">
+        <option value="">— применённый / нет —</option>
+        {% for p in profiles %}
+        <option value="{{ p.id }}" {% if view.profile_id == p.id %}selected{% endif %}>{{ p.name }} ({{ p.ssid }})</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+  {% if view.profile_name %}
+  <p class="hint">Сравнивается с: <strong>{{ view.profile_name }}</strong></p>
+  {% endif %}
+
+  {% if view.diff %}
+  <table>
+    <thead>
+      <tr><th>Параметр</th><th>На устройстве</th><th>В профиле</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for row in view.diff %}
+      <tr>
+        <td>{{ row.field }}</td>
+        <td>{{ row.on_device or '—' }}</td>
+        <td>{{ row.in_profile or '—' }}</td>
+        <td>{% if row.matches %}<span class="badge badge-ok">ok</span>{% else %}<span class="badge badge-warn">diff</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Выберите профиль или примените профиль к устройству для сравнения.</p>
+  {% endif %}
+</section>
+
+<p><a href="/devices">← Назад к устройствам</a></p>
+{% endblock %}

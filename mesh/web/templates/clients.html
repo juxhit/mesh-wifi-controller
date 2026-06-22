@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Клиенты — Mesh Wi-Fi{% endblock %}
+{% block content %}
+<h1>Клиенты: {{ device.name }}</h1>
+<p class="hint">{{ device.ip }} · {{ device.vendor.value }} · SSID: {{ device.current_ssid or '—' }}</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Hostname</th><th>MAC</th><th>IP</th><th>Радио</th><th>Статус</th><th>RSSI</th></tr>
+  </thead>
+  <tbody>
+    {% for c in clients %}
+    <tr>
+      <td class="cell-clip">{{ c.hostname or '—' }}</td>
+      <td class="cell-mono">{{ c.mac or '—' }}</td>
+      <td class="cell-mono">{{ c.ip or '—' }}</td>
+      <td>{{ c.connected_ap or '—' }}</td>
+      <td>
+        <span class="badge {% if c.online %}badge-ok{% else %}badge-err{% endif %}">
+          {% if c.online %}online{% else %}offline{% endif %}
+        </span>
+      </td>
+      <td>{{ c.rssi if c.rssi is not none else '—' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="empty">Нет данных о клиентах (адаптер не поддерживает или устройство offline)</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p><a href="/devices">← Назад к устройствам</a></p>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}События — Mesh Wi-Fi{% endblock %}
+{% block content %}
+<h1>Журнал событий</h1>
+<table>
+  <thead>
+    <tr><th>Время</th><th>Устройство</th><th>Тип</th><th>Сообщение</th></tr>
+  </thead>
+  <tbody>
+    {% for e in events %}
+    <tr>
+      <td>{{ e.created_at.strftime('%Y-%m-%d %H:%M:%S') if e.created_at else '—' }}</td>
+      <td>{{ e.device_name or '—' }}</td>
+      <td><span class="badge">{{ e.type.value }}</span></td>
+      <td>{{ e.message }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="empty">Нет событий</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

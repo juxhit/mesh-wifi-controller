@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mesh-wifi-controller"
+version = "0.3.0"
+description = "Multi-vendor home Wi-Fi profile manager with web UI and background jobs"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "sqlalchemy>=2.0.36",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "jinja2>=3.1.4",
+    "python-multipart>=0.0.17",
+    "cryptography>=43.0.0",
+    "httpx>=0.28.0",
+    "librouteros>=3.2.1",
+    "beautifulsoup4>=4.12.3",
+    "itsdangerous>=2.2.0",
+    "alembic>=1.14.0",
+    "redis>=5.2.0",
+    "arq>=0.26.1",
+]
+
+[project.optional-dependencies]
+playwright = ["playwright>=1.49.0"]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "fakeredis>=2.26.0",
+]
+
+[project.entry-points."mesh.adapters"]
+mikrotik = "mesh.adapters.mikrotik:MikrotikAdapter"
+keenetic = "mesh.adapters.keenetic:KeeneticAdapter"
+asus = "mesh.adapters.asus:AsusAdapter"
+tplink = "mesh.adapters.tplink:TplinkAdapter"
+dlink = "mesh.adapters.dlink:DlinkAdapter"
+openwrt = "mesh.adapters.openwrt:OpenWrtAdapter"
+generic = "mesh.adapters.generic:GenericAdapter"
+
+[project.scripts]
+mesh = "mesh.main:run"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["mesh*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

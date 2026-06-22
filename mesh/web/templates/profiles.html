@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Профили — Mesh Wi-Fi{% endblock %}
+{% block content %}
+<h1>Wi-Fi профили</h1>
+
+<section class="card">
+  <h2>Создать профиль</h2>
+  <form method="post" action="/profiles" class="form-grid">
+    <label>Название <input type="text" name="name" required></label>
+    <label>SSID <input type="text" name="ssid" maxlength="32" required></label>
+    <label>Пароль <input type="password" name="password" minlength="8" maxlength="63" required></label>
+    <label>Безопасность
+      <select name="security">
+        <option value="wpa2">WPA2</option>
+        <option value="wpa3">WPA3</option>
+      </select>
+    </label>
+    <label><input type="checkbox" name="band_2g" checked> 2.4 GHz</label>
+    <label><input type="checkbox" name="band_5g" checked> 5 GHz</label>
+    <label><input type="checkbox" name="is_default"> Профиль по умолчанию</label>
+    <fieldset>
+      <legend>Guest Wi-Fi (MikroTik / Keenetic)</legend>
+      <label><input type="checkbox" name="guest_enabled"> Включить guest SSID</label>
+      <label>Guest SSID <input type="text" name="guest_ssid" maxlength="32"></label>
+      <label>Guest пароль <input type="password" name="guest_password" minlength="8" maxlength="63"></label>
+    </fieldset>
+    <button type="submit" class="btn">Создать</button>
+  </form>
+</section>
+
+<table>
+  <thead>
+    <tr>
+      <th>Название</th>
+      <th>SSID</th>
+      <th>Guest</th>
+      <th>2.4G</th>
+      <th>5G</th>
+      <th>Default</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in profiles %}
+    <tr>
+      <td>{{ p.name }}</td>
+      <td>{{ p.ssid }}</td>
+      <td>{% if p.guest_enabled %}{{ p.guest_ssid or 'on' }}{% else %}—{% endif %}</td>
+      <td>{% if p.band_2g %}✓{% else %}—{% endif %}</td>
+      <td>{% if p.band_5g %}✓{% else %}—{% endif %}</td>
+      <td>{% if p.is_default %}★{% else %}—{% endif %}</td>
+      <td>
+        <form method="post" action="/profiles/{{ p.id }}/delete" onsubmit="return confirm('Удалить профиль?')">
+          <button type="submit" class="btn btn-small btn-danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="empty">Нет профилей</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

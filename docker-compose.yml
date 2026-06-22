@@ -1,0 +1,40 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  mesh:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      MESH_BIND_HOST: "0.0.0.0"
+      MESH_DATABASE_URL: "sqlite:////data/mesh.db"
+      MESH_REDIS_URL: "redis://redis:6379/0"
+      MESH_DISCOVERY_TIMEOUT_SECONDS: "3"
+    volumes:
+      - mesh-data:/data
+    depends_on:
+      - redis
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  mesh-worker:
+    build: .
+    command: ["arq", "mesh.worker.main.WorkerSettings"]
+    env_file:
+      - .env
+    environment:
+      MESH_DATABASE_URL: "sqlite:////data/mesh.db"
+      MESH_REDIS_URL: "redis://redis:6379/0"
+    volumes:
+      - mesh-data:/data
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+volumes:
+  mesh-data:

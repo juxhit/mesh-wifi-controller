@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Группы — Mesh Wi-Fi{% endblock %}
+{% block content %}
+<h1>Группы устройств</h1>
+
+<section class="card">
+  <h2>Создать группу</h2>
+  <form method="post" action="/groups" class="form-grid">
+    <label>Название <input type="text" name="name" required></label>
+    <label>Описание <input type="text" name="description"></label>
+    <button type="submit" class="btn">Создать</button>
+  </form>
+</section>
+
+<table>
+  <thead>
+    <tr><th>Название</th><th>Описание</th><th>Устройств</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for g in groups %}
+    <tr>
+      <td>{{ g.name }}</td>
+      <td>{{ g.description or '—' }}</td>
+      <td>{{ g.device_count }}</td>
+      <td>
+        <form method="post" action="/groups/{{ g.id }}/delete" onsubmit="return confirm('Удалить группу?')">
+          <button type="submit" class="btn btn-small btn-danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="empty">Нет групп</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="hint">При создании устройства выберите группу. На странице «Применить» можно apply только на группу.</p>
+{% endblock %}
